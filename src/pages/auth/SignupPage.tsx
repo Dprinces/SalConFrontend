@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
@@ -8,6 +8,8 @@ import PasswordInput from '../../components/shared/PasswordInput';
 import AuthButton from '../../components/shared/AuthButton';
 import AuthLayout from '../../components/layouts/AuthLayout';
 import { motion } from 'framer-motion';
+import { useAppDispatch, useAppSelector } from '../../redux/store';
+import { registerUser, clearError } from '../../redux/features/authSlice';
 
 const SignupSchema = Yup.object().shape({
   name: Yup.string()
@@ -25,24 +27,33 @@ const SignupSchema = Yup.object().shape({
 
 const SignupPage = () => {
   const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(false);
+  const dispatch = useAppDispatch();
+  const { loading: isLoading, error } = useAppSelector((state) => state.auth);
   const [termsAccepted, setTermsAccepted] = useState(false);
 
-  const handleSubmit = async (values: { name: string; email: string; password: string; confirmPassword: string }) => {
-    try {
-      if (!termsAccepted) {
-        console.error('Terms and conditions must be accepted');
-        return;
-      }
+  useEffect(() => {
+    return () => {
+      dispatch(clearError());
+    };
+  }, [dispatch]);
 
-      setIsLoading(true);
-      console.log('Signup values:', values);
-      await new Promise(resolve => setTimeout(resolve, 1000));
+  const handleSubmit = async (values: { name: string; email: string; password: string; confirmPassword: string }) => {
+    if (!termsAccepted) {
+      console.error('Terms and conditions must be accepted');
+      return;
+    }
+
+    try {
+      await dispatch(
+        registerUser({
+          fullName: values.name,
+          email: values.email,
+          password: values.password,
+        })
+      ).unwrap();
       navigate('/');
-    } catch (error) {
-      console.error('Signup error:', error);
-    } finally {
-      setIsLoading(false);
+    } catch (err) {
+      console.error('Signup error:', err);
     }
   };
 
@@ -95,7 +106,11 @@ const SignupPage = () => {
                 name="confirmPassword"
                 placeholder="**********"
               />
-              
+
+              {error && (
+                <p className="mb-4 text-sm text-red-600">{error}</p>
+              )}
+
               <div className="mb-6 flex items-center">
                 <input
                   type="checkbox"
